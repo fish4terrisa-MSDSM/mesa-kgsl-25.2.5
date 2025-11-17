@@ -9,6 +9,10 @@
 
 #include <linux/types.h>
 #include <linux/ioctl.h>
+
+#undef __kernel_size_t
+#undef __user
+
 /*
  * Define undefined types
  */
@@ -18,6 +22,14 @@
 
 #ifndef __user
 #define __user
+#endif
+
+#ifndef __u64
+#define __u64 uint64_t
+#endif
+
+#ifndef __u32
+#define __u32 uint32_t
 #endif
 
 /*
