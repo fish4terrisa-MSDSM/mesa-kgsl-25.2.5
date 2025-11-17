@@ -9,6 +9,16 @@
 
 #include <linux/types.h>
 #include <linux/ioctl.h>
+/*
+ * Define undefined types
+ */
+#ifndef __kernel_size_t
+#define __kernel_size_t size_t
+#endif
+
+#ifndef __user
+#define __user
+#endif
 
 /*
  * The KGSL version has proven not to be very useful in userspace if features
