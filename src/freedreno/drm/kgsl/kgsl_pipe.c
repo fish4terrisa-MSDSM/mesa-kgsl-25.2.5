@@ -14,38 +14,57 @@ kgsl_pipe_safe_ioctl(int fd, unsigned long request, void *arg)
    return ret;
 }
 
+static int
+get_relative_ms(uint64_t abs_timeout_ns)
+{
+   if (abs_timeout_ns >= INT64_MAX)
+      /* We can assume that a wait with a value this high is a forever wait
+       * and return -1 here as it's the infinite timeout for ppoll() while
+       * being the highest unsigned integer value for the wait KGSL IOCTL
+       */
+      return -1;
+
+   uint64_t cur_time_ms = os_time_get_nano() / 1000000;
+   uint64_t abs_timeout_ms = abs_timeout_ns / 1000000;
+   if (abs_timeout_ms <= cur_time_ms)
+      return 0;
+
+   return abs_timeout_ms - cur_time_ms;
+}
+
 /* TODO this function is borrowed from turnip, can it be shared in some way?
  * safe_ioctl is not enough as restarted waits would not adjust the timeout
  * which could lead to waiting substantially longer than requested
  */
+// timeout_ms should instead be timeout_ns
 static int
 wait_timestamp_safe(int fd,
                     unsigned int context_id,
                     unsigned int timestamp,
-                    int64_t timeout_ms)
+                    uint64_t abs_timeout_ns)
 {
-   int64_t start_time = os_time_get_nano();
    struct kgsl_device_waittimestamp_ctxtid wait = {
       .context_id = context_id,
       .timestamp = timestamp,
-      .timeout = timeout_ms,
+      .timeout = get_relative_ms(abs_timeout_ns),
    };
 
    while (true) {
       int ret = kgsl_pipe_safe_ioctl(fd, IOCTL_KGSL_DEVICE_WAITTIMESTAMP_CTXTID, &wait);
 
       if (ret == -1 && (errno == EINTR || errno == EAGAIN)) {
-         int64_t current_time = os_time_get_nano();
+         int timeout_ms = get_relative_ms(abs_timeout_ns);
 
          /* update timeout to consider time that has passed since the start */
-         timeout_ms -= (current_time - start_time) / 1000000;
          if (timeout_ms <= 0) {
             errno = ETIME;
             return -1;
          }
 
          wait.timeout = (unsigned int) timeout_ms;
-         start_time = current_time;
+      } else if (ret == -1) {
+         errno = ETIMEDOUT;
+         return -1;
       } else {
          return ret;
       }
@@ -112,6 +131,8 @@ kgsl_pipe_set_param(struct fd_pipe *pipe, uint32_t param, uint64_t value)
     return -1;
 }
 
+// Depend on msm_pipe_wait and the definition of get_abs_timeout in
+// msm_pipe.c , timeout should be ns instead of ms.
 static int
 kgsl_pipe_wait(struct fd_pipe *pipe, const struct fd_fence *fence, uint64_t timeout)
 {
