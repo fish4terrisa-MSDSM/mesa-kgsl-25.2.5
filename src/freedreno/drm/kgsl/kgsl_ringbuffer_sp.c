@@ -60,6 +60,15 @@ flush_submit_list(struct list_head *submit_list)
             break;
         }
 
+        struct fd_submit_sp *fd_deferred_submit = to_fd_submit_sp(submit);
+        for (unsigned i = 0; i < fd_deferred_submit->nr_bos; i++) {
+            /* Note: if bo is used in both the current submit and the deferred
+             * submit being merged, we expect to hit the fast-path as we add it
+             * to the current submit:
+             */
+            fd_submit_append_bo(fd_submit, fd_deferred_submit->bos[i]);
+        }
+
         list_del(&submit->node);
         fd_submit_del(submit);
     }
