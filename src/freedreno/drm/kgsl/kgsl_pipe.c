@@ -50,7 +50,8 @@ wait_timestamp_safe(int fd,
    };
 
    while (true) {
-      int ret = kgsl_pipe_safe_ioctl(fd, IOCTL_KGSL_DEVICE_WAITTIMESTAMP_CTXTID, &wait);
+      /* safe_ioctl is known to cause problem. */
+      int ret = ioctl(fd, IOCTL_KGSL_DEVICE_WAITTIMESTAMP_CTXTID, &wait);
 
       if (ret == -1 && (errno == EINTR || errno == EAGAIN)) {
          int timeout_ms = get_relative_ms(abs_timeout_ns);
